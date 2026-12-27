@@ -1,0 +1,6 @@
+{
+  "name": "أساطير مطلقة",
+  "description": "لعبة بطاقات قتالية خيالية وتقمص أدوار بدون إنترنت تضم 156 بطاقة، 10 أقاليم، 150 مرحلة، زعماء بمرحلتين، 8 أوضاع لعب، وصناديق كنوز بنظام الضمان.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
