@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,17 +15,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AcUnit
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.GppBad
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,19 +47,29 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.example.R
+import com.example.data.model.AbilityType
 import com.example.data.model.CardCategory
 import com.example.data.model.CardDefinition
 import com.example.data.model.CardRarity
@@ -54,14 +78,49 @@ import com.example.ui.theme.AntiqueParchment
 import com.example.ui.theme.CelestialCyan
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.RelicGold
+import com.example.ui.theme.RelicGoldBright
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Renders rich procedural fantasy card artwork unique to every card's
- * category, element, rarity, and visualSeed — with animated borders &
- * shimmering aura effects on Legendary, Mythic, and Ancient tiers!
+ * Maps every CardCategory to a rich pre-bundled fantasy character illustration.
+ */
+@DrawableRes
+fun categoryPortraitRes(category: CardCategory): Int = when (category) {
+    CardCategory.DRAGON, CardCategory.BEAST -> R.drawable.img_char_dragon
+    CardCategory.WARRIOR, CardCategory.GUARDIAN, CardCategory.LEGENDARY_HERO -> R.drawable.img_char_warrior
+    CardCategory.MAGE, CardCategory.ELEMENTAL -> R.drawable.img_char_mage
+    CardCategory.ASSASSIN, CardCategory.SHADOW_CREATURE -> R.drawable.img_char_assassin
+    CardCategory.ANCIENT_GOD -> R.drawable.img_char_ancient_god
+}
+
+fun abilityIconFor(ability: AbilityType): ImageVector = when (ability) {
+    AbilityType.STRIKE -> Icons.Filled.FlashOn
+    AbilityType.SHIELD_WALL -> Icons.Filled.Shield
+    AbilityType.HEAL_PULSE -> Icons.Filled.Favorite
+    AbilityType.BURN_AURA -> Icons.Filled.LocalFireDepartment
+    AbilityType.POISON_FANG -> Icons.Filled.Science
+    AbilityType.FROST_STUN -> Icons.Filled.AcUnit
+    AbilityType.CRIT_EDGE -> Icons.Filled.Star
+    AbilityType.LIFESTEAL -> Icons.Filled.WaterDrop
+    AbilityType.CLEAVE -> Icons.Filled.Whatshot
+    AbilityType.ENERGY_SURGE -> Icons.Filled.Bolt
+    AbilityType.COMBO_BLADE -> Icons.Filled.AutoAwesome
+    AbilityType.WAR_CRY -> Icons.Filled.Whatshot
+    AbilityType.VOID_EXECUTE -> Icons.Filled.GppBad
+    AbilityType.WARD_BREAK -> Icons.Filled.GppBad
+    AbilityType.CATACLYSM -> Icons.Filled.AutoAwesome
+}
+
+private fun isMirroredCategory(category: CardCategory): Boolean = when (category) {
+    CardCategory.BEAST, CardCategory.GUARDIAN, CardCategory.ELEMENTAL, CardCategory.SHADOW_CREATURE -> true
+    else -> false
+}
+
+/**
+ * Renders illustrated 2.5D character art layered with elemental rim lighting,
+ * animated breathing motion, holographic foil shimmer, and orbiting arcane runes.
  */
 @Composable
 fun CardEmblemArt(
@@ -71,296 +130,167 @@ fun CardEmblemArt(
     visualSeed: Int,
     modifier: Modifier = Modifier,
     animateAura: Boolean = rarity.tier >= 5,
+    contentDescription: String? = null,
 ) {
     val phase = if (animateAura) {
         val transition = rememberInfiniteTransition(label = "card_aura")
         val p by transition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Restart),
+            animationSpec = infiniteRepeatable(tween(3400, easing = LinearEasing), RepeatMode.Restart),
             label = "aura_phase",
         )
         p
     } else 0.3f
 
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val cx = w / 2f
-        val cy = h / 2f
-        val r = minOf(w, h) * 0.42f
+    val breatheScale = if (animateAura) {
+        1.07f + 0.035f * sin(phase * 2.0 * PI).toFloat()
+    } else {
+        1.05f + (visualSeed.mod(5)) * 0.015f
+    }
 
-        // Layered atmospheric backdrop driven by element & rarity
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    element.color.copy(alpha = 0.28f + rarity.tier * 0.03f),
-                    Color(0xFF0E1324),
-                    rarity.color.copy(alpha = 0.22f),
+    val mirror = isMirroredCategory(category) || (visualSeed.mod(4) == 3 && category != CardCategory.ANCIENT_GOD)
+    val portraitRes = categoryPortraitRes(category)
+    val previewPainter = if (LocalInspectionMode.current) painterResource(portraitRes) else null
+
+    Box(modifier = modifier.clip(RoundedCornerShape(6.dp))) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(element.color.copy(alpha = 0.55f), ObsidianVoid, rarity.color.copy(alpha = 0.38f)),
+                    ),
                 ),
-            ),
         )
 
-        // Subtle seed-rotated radial spotlight
-        val spotX = cx + cos((visualSeed * 1.13).toDouble()).toFloat() * w * 0.14f
-        val spotY = cy - h * 0.12f
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(element.accent.copy(alpha = 0.42f), Color.Transparent),
-                center = Offset(spotX, spotY),
-                radius = r * 1.55f,
-            ),
-            center = Offset(spotX, spotY),
-            radius = r * 1.55f,
+        AsyncImage(
+            model = portraitRes,
+            contentDescription = contentDescription,
+            placeholder = previewPainter,
+            error = previewPainter,
+            contentScale = ContentScale.Crop,
+            alignment = when (visualSeed.mod(3)) {
+                0 -> Alignment.TopCenter
+                1 -> Alignment.Center
+                else -> Alignment.BottomCenter
+            },
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = if (mirror) -breatheScale else breatheScale
+                    scaleY = breatheScale
+                    if (animateAura) {
+                        translationY = sin(phase * 2.0 * PI).toFloat() * 3f
+                    }
+                },
         )
 
-        // Arcane ring behind silhouette for Epic+ cards
-        if (rarity.tier >= 4) {
+        // Elemental rim-lighting vignette for vivid pop
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            element.color.copy(alpha = 0.22f),
+                            Color.Transparent,
+                            Color.Transparent,
+                            ObsidianVoid.copy(alpha = 0.42f),
+                            rarity.color.copy(alpha = 0.28f),
+                        ),
+                    ),
+                ),
+        )
+
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w / 2f
+            val cy = h / 2f
+            val r = minOf(w, h) * 0.44f
+
             drawCircle(
-                color = rarity.borderGlow.copy(alpha = 0.32f + 0.15f * sin(phase * 2 * PI).toFloat()),
-                radius = r * 0.94f,
-                center = Offset(cx, cy),
-                style = Stroke(width = 2.dp.toPx()),
+                brush = Brush.radialGradient(
+                    colors = listOf(element.accent.copy(alpha = 0.28f), Color.Transparent),
+                    center = Offset(cx, cy * 0.65f),
+                    radius = r * 1.55f,
+                ),
+                center = Offset(cx, cy * 0.65f),
+                radius = r * 1.55f,
             )
-            // Orbiting glyph pips for Mythic / Ancient
-            if (rarity.tier >= 6) {
-                val orbs = if (rarity == CardRarity.ANCIENT) 6 else 4
-                for (i in 0 until orbs) {
-                    val ang = (phase * 2 * PI) + (i * 2 * PI / orbs)
-                    val ox = cx + cos(ang).toFloat() * r * 0.94f
-                    val oy = cy + sin(ang).toFloat() * r * 0.94f
-                    drawCircle(
-                        color = if (i % 2 == 0) rarity.color else element.accent,
-                        radius = 2.6.dp.toPx(),
-                        center = Offset(ox, oy),
-                    )
+
+            if (rarity.tier >= 4) {
+                drawCircle(
+                    color = rarity.borderGlow.copy(alpha = 0.30f + 0.16f * sin(phase * 2 * PI).toFloat()),
+                    radius = r * 0.90f,
+                    center = Offset(cx, cy * 0.85f),
+                    style = Stroke(width = 1.6.dp.toPx()),
+                )
+                if (rarity.tier >= 6) {
+                    val orbs = if (rarity == CardRarity.ANCIENT) 6 else 4
+                    for (i in 0 until orbs) {
+                        val ang = (phase * 2 * PI) + (i * 2 * PI / orbs)
+                        val ox = cx + cos(ang).toFloat() * r * 0.90f
+                        val oy = cy * 0.85f + sin(ang).toFloat() * r * 0.90f
+                        drawCircle(
+                            color = if (i % 2 == 0) rarity.color else element.accent,
+                            radius = 2.6.dp.toPx(),
+                            center = Offset(ox, oy),
+                        )
+                    }
                 }
             }
-        }
 
-        // Ambient star/ember particles seeded uniquely per card
-        val particleCount = 6 + rarity.tier * 2
-        for (i in 0 until particleCount) {
-            val s = visualSeed * 17 + i * 31
-            val px = ((s % 97) / 97f) * w
-            val pyBase = (((s * 3) % 89) / 89f) * h
-            val py = if (animateAura) (pyBase - phase * h * 0.25f + h) % h else pyBase
-            drawCircle(
-                color = if (i % 3 == 0) rarity.borderGlow.copy(alpha = 0.65f) else element.accent.copy(alpha = 0.45f),
-                radius = (1.2f + (i % 3) * 0.7f).dp.toPx(),
-                center = Offset(px, py),
-            )
-        }
+            val particleCount = if (animateAura) 10 + rarity.tier * 2 else 4 + rarity.tier
+            for (i in 0 until particleCount) {
+                val s = visualSeed * 17 + i * 31
+                val px = ((s.mod(97) + 97).mod(97) / 97f) * w
+                val pyBase = (((s * 3).mod(89) + 89).mod(89) / 89f) * h
+                val py = if (animateAura) (pyBase - phase * h * 0.42f + h) % h else pyBase
+                drawCircle(
+                    color = if (i % 2 == 0) element.accent.copy(alpha = 0.78f) else rarity.borderGlow.copy(alpha = 0.65f),
+                    radius = (1.1f + (i % 3) * 0.7f).dp.toPx(),
+                    center = Offset(px, py),
+                )
+            }
 
-        // Distinctive hero silhouette per CardCategory
-        drawCategorySilhouette(
-            category = category,
-            cx = cx,
-            cy = cy,
-            r = r,
-            primary = element.accent,
-            secondary = rarity.color,
-            seed = visualSeed,
-        )
-    }
-}
-
-private fun DrawScope.drawCategorySilhouette(
-    category: CardCategory,
-    cx: Float,
-    cy: Float,
-    r: Float,
-    primary: Color,
-    secondary: Color,
-    seed: Int,
-) {
-    val fillBrush = Brush.linearGradient(
-        colors = listOf(Color.White.copy(alpha = 0.92f), primary, secondary.copy(alpha = 0.85f)),
-        start = Offset(cx - r, cy - r),
-        end = Offset(cx + r, cy + r),
-    )
-    val darkStroke = Color(0xFF0A0D18).copy(alpha = 0.65f)
-    when (category) {
-        CardCategory.DRAGON -> {
-            // Sweeping dragon wings + horned crest
-            val wings = Path().apply {
-                moveTo(cx, cy - r * 0.1f)
-                cubicTo(cx - r * 0.6f, cy - r * 0.85f, cx - r * 1.05f, cy - r * 0.45f, cx - r * 0.95f, cy + r * 0.2f)
-                lineTo(cx - r * 0.35f, cy + r * 0.05f)
-                lineTo(cx, cy + r * 0.68f)
-                lineTo(cx + r * 0.35f, cy + r * 0.05f)
-                lineTo(cx + r * 0.95f, cy + r * 0.2f)
-                cubicTo(cx + r * 1.05f, cy - r * 0.45f, cx + r * 0.6f, cy - r * 0.85f, cx, cy - r * 0.1f)
-                close()
-            }
-            drawPath(wings, brush = fillBrush)
-            drawPath(wings, color = darkStroke, style = Stroke(2f))
-            // Head crown diamond
-            val crest = Path().apply {
-                moveTo(cx, cy - r * 0.72f)
-                lineTo(cx + r * 0.22f, cy - r * 0.2f)
-                lineTo(cx, cy + r * 0.1f)
-                lineTo(cx - r * 0.22f, cy - r * 0.2f)
-                close()
-            }
-            drawPath(crest, color = Color.White.copy(alpha = 0.92f))
-        }
-        CardCategory.WARRIOR -> {
-            // Bold vertical greatsword + flanking wings
-            val blade = Path().apply {
-                moveTo(cx, cy - r * 0.82f)
-                lineTo(cx + r * 0.16f, cy + r * 0.2f)
-                lineTo(cx, cy + r * 0.4f)
-                lineTo(cx - r * 0.16f, cy + r * 0.2f)
-                close()
-            }
-            drawPath(blade, brush = fillBrush)
-            drawPath(blade, color = darkStroke, style = Stroke(2f))
-            drawLine(secondary, Offset(cx - r * 0.46f, cy + r * 0.25f), Offset(cx + r * 0.46f, cy + r * 0.25f), strokeWidth = r * 0.16f, cap = StrokeCap.Round)
-            drawLine(Color.White.copy(alpha = 0.85f), Offset(cx, cy + r * 0.25f), Offset(cx, cy + r * 0.72f), strokeWidth = r * 0.13f, cap = StrokeCap.Round)
-            drawCircle(primary, radius = r * 0.12f, center = Offset(cx, cy + r * 0.74f))
-        }
-        CardCategory.GUARDIAN -> {
-            // Heavy kite shield with radiant cross
-            val shield = Path().apply {
-                moveTo(cx, cy - r * 0.75f)
-                lineTo(cx + r * 0.68f, cy - r * 0.42f)
-                quadraticTo(cx + r * 0.62f, cy + r * 0.35f, cx, cy + r * 0.82f)
-                quadraticTo(cx - r * 0.62f, cy + r * 0.35f, cx - r * 0.68f, cy - r * 0.42f)
-                close()
-            }
-            drawPath(shield, brush = fillBrush)
-            drawPath(shield, color = darkStroke, style = Stroke(3f))
-            drawLine(ObsidianVoid.copy(alpha = 0.55f), Offset(cx, cy - r * 0.52f), Offset(cx, cy + r * 0.55f), strokeWidth = r * 0.12f)
-            drawLine(ObsidianVoid.copy(alpha = 0.55f), Offset(cx - r * 0.42f, cy - r * 0.08f), Offset(cx + r * 0.42f, cy - r * 0.08f), strokeWidth = r * 0.12f)
-        }
-        CardCategory.MAGE -> {
-            // Hexagram star + glowing staff core
-            val star = Path()
-            for (i in 0..5) {
-                val a = -PI / 2 + i * PI / 3 + (seed % 3) * 0.1
-                val px = cx + cos(a).toFloat() * r * 0.72f
-                val py = cy + sin(a).toFloat() * r * 0.72f
-                if (i == 0) star.moveTo(px, py) else star.lineTo(px, py)
-            }
-            star.close()
-            drawPath(star, color = primary.copy(alpha = 0.35f))
-            drawPath(star, brush = fillBrush, style = Stroke(width = r * 0.11f))
-            drawCircle(Color.White.copy(alpha = 0.95f), radius = r * 0.28f, center = Offset(cx, cy))
-            drawCircle(secondary, radius = r * 0.16f, center = Offset(cx, cy))
-        }
-        CardCategory.ASSASSIN -> {
-            // Crossed curved twin daggers
-            val d1 = Path().apply {
-                moveTo(cx - r * 0.72f, cy - r * 0.65f)
-                quadraticTo(cx + r * 0.1f, cy - r * 0.15f, cx + r * 0.62f, cy + r * 0.65f)
-                lineTo(cx + r * 0.32f, cy + r * 0.55f)
-                quadraticTo(cx - r * 0.15f, cy + r * 0.1f, cx - r * 0.72f, cy - r * 0.65f)
-                close()
-            }
-            val d2 = Path().apply {
-                moveTo(cx + r * 0.72f, cy - r * 0.65f)
-                quadraticTo(cx - r * 0.1f, cy - r * 0.15f, cx - r * 0.62f, cy + r * 0.65f)
-                lineTo(cx - r * 0.32f, cy + r * 0.55f)
-                quadraticTo(cx + r * 0.15f, cy + r * 0.1f, cx + r * 0.72f, cy - r * 0.65f)
-                close()
-            }
-            drawPath(d1, brush = fillBrush)
-            drawPath(d2, brush = fillBrush)
-        }
-        CardCategory.BEAST -> {
-            // Three sweeping claw marks / fang emblem
-            for (k in -1..1) {
-                val ox = k * r * 0.34f
-                val claw = Path().apply {
-                    moveTo(cx + ox - r * 0.16f, cy - r * 0.68f)
-                    quadraticTo(cx + ox + r * 0.24f, cy, cx + ox - r * 0.08f, cy + r * 0.68f)
-                    quadraticTo(cx + ox + r * 0.02f, cy, cx + ox - r * 0.16f, cy - r * 0.68f)
+            if (animateAura && rarity.tier >= 3) {
+                val sweep = (phase * 1.8f - 0.4f) * (w + h)
+                val band = w * 0.28f
+                val path = Path().apply {
+                    moveTo(sweep - band, 0f)
+                    lineTo(sweep, 0f)
+                    lineTo(sweep - h * 0.65f, h)
+                    lineTo(sweep - h * 0.65f - band, h)
                     close()
                 }
-                drawPath(claw, brush = fillBrush)
+                drawPath(
+                    path = path,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.16f + (rarity.tier * 0.02f)),
+                            rarity.borderGlow.copy(alpha = 0.18f),
+                            Color.Transparent,
+                        ),
+                        start = Offset(sweep - band, 0f),
+                        end = Offset(sweep, h * 0.4f),
+                    ),
+                )
             }
-        }
-        CardCategory.ELEMENTAL -> {
-            // Swirling elemental core with orbiting crescents
-            drawCircle(brush = fillBrush, radius = r * 0.44f, center = Offset(cx, cy))
-            drawArc(
-                color = Color.White.copy(alpha = 0.85f),
-                startAngle = (seed * 27f) % 360f,
-                sweepAngle = 140f,
-                useCenter = false,
-                style = Stroke(width = r * 0.11f, cap = StrokeCap.Round),
-                topLeft = Offset(cx - r * 0.72f, cy - r * 0.72f),
-                size = androidx.compose.ui.geometry.Size(r * 1.44f, r * 1.44f),
-            )
-            drawArc(
-                color = secondary,
-                startAngle = ((seed * 27f) + 180f) % 360f,
-                sweepAngle = 120f,
-                useCenter = false,
-                style = Stroke(width = r * 0.09f, cap = StrokeCap.Round),
-                topLeft = Offset(cx - r * 0.78f, cy - r * 0.78f),
-                size = androidx.compose.ui.geometry.Size(r * 1.56f, r * 1.56f),
-            )
-        }
-        CardCategory.SHADOW_CREATURE -> {
-            // Crescent eclipse + horned wraith mask
-            val mask = Path().apply {
-                moveTo(cx - r * 0.65f, cy - r * 0.72f)
-                lineTo(cx - r * 0.2f, cy - r * 0.22f)
-                lineTo(cx + r * 0.2f, cy - r * 0.22f)
-                lineTo(cx + r * 0.65f, cy - r * 0.72f)
-                lineTo(cx + r * 0.48f, cy + r * 0.22f)
-                lineTo(cx, cy + r * 0.74f)
-                lineTo(cx - r * 0.48f, cy + r * 0.22f)
-                close()
-            }
-            drawPath(mask, brush = fillBrush)
-            drawCircle(ObsidianVoid, radius = r * 0.12f, center = Offset(cx - r * 0.2f, cy + r * 0.02f))
-            drawCircle(ObsidianVoid, radius = r * 0.12f, center = Offset(cx + r * 0.2f, cy + r * 0.02f))
-        }
-        CardCategory.LEGENDARY_HERO -> {
-            // Radiant crown above crossed sword rays
-            val crown = Path().apply {
-                moveTo(cx - r * 0.68f, cy + r * 0.34f)
-                lineTo(cx - r * 0.75f, cy - r * 0.35f)
-                lineTo(cx - r * 0.32f, cy - r * 0.02f)
-                lineTo(cx, cy - r * 0.68f)
-                lineTo(cx + r * 0.32f, cy - r * 0.02f)
-                lineTo(cx + r * 0.75f, cy - r * 0.35f)
-                lineTo(cx + r * 0.68f, cy + r * 0.34f)
-                close()
-            }
-            drawPath(crown, brush = fillBrush)
-            drawPath(crown, color = darkStroke, style = Stroke(2f))
-            drawCircle(Color.White, radius = r * 0.13f, center = Offset(cx, cy + r * 0.05f))
-        }
-        CardCategory.ANCIENT_GOD -> {
-            // Sunburst halo + divine eye diamond
-            for (i in 0 until 8) {
-                val a = i * PI / 4
-                val sx = cx + cos(a).toFloat() * r * 0.48f
-                val sy = cy + sin(a).toFloat() * r * 0.48f
-                val ex = cx + cos(a).toFloat() * r * 0.88f
-                val ey = cy + sin(a).toFloat() * r * 0.88f
-                drawLine(primary, Offset(sx, sy), Offset(ex, ey), strokeWidth = r * 0.09f, cap = StrokeCap.Round)
-            }
-            val eye = Path().apply {
-                moveTo(cx, cy - r * 0.55f)
-                lineTo(cx + r * 0.45f, cy)
-                lineTo(cx, cy + r * 0.55f)
-                lineTo(cx - r * 0.45f, cy)
-                close()
-            }
-            drawPath(eye, brush = fillBrush)
-            drawCircle(ObsidianVoid, radius = r * 0.15f, center = Offset(cx, cy))
-            drawCircle(CelestialCyan, radius = r * 0.08f, center = Offset(cx, cy))
         }
     }
 }
 
 /**
- * Full ornate collectible fantasy card frame used in Collection, Hand, and Reveals.
+ * High-impact ornate TCG card frame featuring:
+ * - Thick double-bordered patterned frame colored by rarity & element
+ * - Carved geometric corner filigree inspired by classic fantasy TCGs
+ * - Full-bleed high-contrast hero art
+ * - Top title ribbon plate & gold star row (non-compact)
+ * - Bold overflowing corner medallions: Cost (cyan), Element (gem), Attack (crimson), Health (emerald)
+ * - Optional recessed Ability Icon + Effect Box (`showAbilityStrip = true`) for Detail & Enlarged Reveal
  */
 @Composable
 fun FantasyCardTile(
@@ -372,182 +302,570 @@ fun FantasyCardTile(
     owned: Boolean = true,
     selected: Boolean = false,
     compact: Boolean = false,
+    showAbilityStrip: Boolean = false,
+    animateShimmer: Boolean = owned && card.rarity.tier >= 5 && !compact,
     modifier: Modifier = Modifier,
 ) {
-    val borderColor = when {
-        selected -> Color.White
+    val framePrimary = when {
+        selected -> Color(0xFFFDE047)
         !owned -> Color(0xFF334155)
         else -> card.rarity.color
     }
-    val shape = RoundedCornerShape(if (compact) 10.dp else 14.dp)
+    val frameAccent = when {
+        selected -> Color.White
+        !owned -> Color(0xFF475569)
+        else -> card.element.color
+    }
+    val outerCorner = if (compact) 11.dp else if (showAbilityStrip) 18.dp else 14.dp
+    val shape = RoundedCornerShape(outerCorner)
+    val badgeOverflow = if (compact) 3.dp else if (showAbilityStrip) 7.dp else 4.dp
+
+    val glowAlpha = if (animateShimmer) {
+        val transition = rememberInfiniteTransition(label = "border_glow")
+        val a by transition.animateFloat(
+            initialValue = 0.25f,
+            targetValue = 0.62f,
+            animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "glow_alpha",
+        )
+        a
+    } else 0.28f
+
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(Color(0xFF1A2238), Color(0xFF0C101E)),
-                ),
-            )
-            .border(
-                width = if (selected || card.rarity.tier >= 5) 2.dp else 1.2.dp,
-                color = borderColor,
-                shape = shape,
-            )
             .then(
-                if (owned && card.rarity.tier >= 5) {
+                if (owned && card.rarity.tier >= 4) {
                     Modifier.drawBehind {
                         drawRoundRect(
-                            color = card.rarity.borderGlow.copy(alpha = 0.25f),
-                            size = size,
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx()),
+                            color = card.rarity.borderGlow.copy(alpha = glowAlpha),
+                            topLeft = Offset(-3.dp.toPx(), -3.dp.toPx()),
+                            size = Size(size.width + 6.dp.toPx(), size.height + 6.dp.toPx()),
+                            cornerRadius = CornerRadius(outerCorner.toPx() + 3.dp.toPx()),
                         )
                     }
                 } else Modifier,
             ),
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Artwork region
+        // Card Body with ornate double frame
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(badgeOverflow)
+                .shadow(elevation = if (showAbilityStrip) 12.dp else 4.dp, shape = shape)
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            framePrimary.copy(alpha = 0.92f),
+                            frameAccent.copy(alpha = 0.58f),
+                            framePrimary.copy(alpha = 0.88f),
+                        ),
+                    ),
+                )
+                .border(
+                    width = if (selected) 2.5.dp else if (showAbilityStrip) 2.dp else 1.5.dp,
+                    color = if (selected) Color.White else Color(0xFF0A0D18),
+                    shape = shape,
+                ),
+        ) {
+            // Carved geometric filigree frame pattern on Canvas
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val inset = if (compact) 2.dp.toPx() else 3.5.dp.toPx()
+                val notch = if (compact) 5.dp.toPx() else 9.dp.toPx()
+                // Inner golden/dark bevel line
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.28f),
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2, size.height - inset * 2),
+                    cornerRadius = CornerRadius((outerCorner.toPx() - inset).coerceAtLeast(4f)),
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+                // Geometric corner brackets (classic fantasy TCG border motif)
+                val bracketColor = Color(0xFF0B0F1C).copy(alpha = 0.55f)
+                val bw = if (compact) 1.5.dp.toPx() else 2.2.dp.toPx()
+                drawLine(bracketColor, Offset(notch, inset), Offset(size.width - notch, inset), strokeWidth = bw)
+                drawLine(bracketColor, Offset(notch, size.height - inset), Offset(size.width - notch, size.height - inset), strokeWidth = bw)
+                if (!compact) {
+                    val step = size.height / 7f
+                    for (i in 1..6) {
+                        val y = i * step
+                        drawLine(bracketColor, Offset(0f, y), Offset(inset + 2.dp.toPx(), y), strokeWidth = bw)
+                        drawLine(bracketColor, Offset(size.width - inset - 2.dp.toPx(), y), Offset(size.width, y), strokeWidth = bw)
+                    }
+                }
+            }
+
+            // Inner artwork & text panel inset inside thick ornate border
+            val frameThickness = if (compact) 2.5.dp else if (showAbilityStrip) 6.dp else 4.dp
+            val innerShape = RoundedCornerShape((outerCorner - 3.dp).coerceAtLeast(6.dp))
+
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
+                    .fillMaxSize()
+                    .padding(frameThickness)
+                    .clip(innerShape)
+                    .background(ObsidianVoid)
+                    .border(1.dp, Color(0xFF0A0D18), innerShape),
             ) {
+                // Layer 1: Full-bleed character art occupying maximum visual real estate!
                 CardEmblemArt(
                     category = card.category,
                     element = card.element,
                     rarity = card.rarity,
                     visualSeed = card.visualSeed,
                     modifier = Modifier.fillMaxSize(),
-                    animateAura = owned && card.rarity.tier >= 5 && !compact,
+                    animateAura = animateShimmer,
+                    contentDescription = card.name,
                 )
-                // Dim overlay for unowned cards
+
                 if (!owned) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.58f)),
+                            .background(Color.Black.copy(alpha = 0.62f)),
                     )
                 }
-                // Energy cost gem (top-left)
-                Box(
-                    modifier = Modifier
-                        .padding(4.dp)
-                        .size(if (compact) 20.dp else 24.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF0B1120).copy(alpha = 0.9f))
-                        .border(1.2.dp, CelestialCyan, CircleShape)
-                        .align(Alignment.TopStart),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = card.cost.toString(),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontSize = if (compact) 10.sp else 12.sp,
-                        color = CelestialCyan,
-                    )
-                }
-                // Element pill (top-right)
-                Box(
-                    modifier = Modifier
-                        .padding(4.dp)
-                        .size(if (compact) 12.dp else 14.dp)
-                        .clip(CircleShape)
-                        .background(card.element.color)
-                        .border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape)
-                        .align(Alignment.TopEnd),
-                )
-                // Evolution stars (bottom-left over art)
-                if (evolution > 0) {
-                    Row(
+
+                // Layer 2: Top Title Ribbon Plate (non-compact cards)
+                if (!compact) {
+                    Column(
                         modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(1.dp),
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .padding(
+                                top = if (showAbilityStrip) 6.dp else 3.dp,
+                                start = if (showAbilityStrip) 28.dp else 18.dp,
+                                end = if (showAbilityStrip) 28.dp else 18.dp,
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        repeat(evolution.coerceAtMost(5)) {
-                            Icon(
-                                imageVector = Icons.Filled.Star,
-                                contentDescription = "نجمة تطور",
-                                tint = RelicGold,
-                                modifier = Modifier.size(if (compact) 9.dp else 11.dp),
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(if (showAbilityStrip) 8.dp else 5.dp))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xE80A0E1B),
+                                            Color(0xF51A223B),
+                                            Color(0xE80A0E1B),
+                                        ),
+                                    ),
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (owned) framePrimary.copy(alpha = 0.9f) else Color(0xFF475569),
+                                    shape = RoundedCornerShape(if (showAbilityStrip) 8.dp else 5.dp),
+                                )
+                                .padding(horizontal = 4.dp, vertical = if (showAbilityStrip) 3.dp else 1.5.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = card.name,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontSize = if (showAbilityStrip) 12.sp else 9.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (owned) AntiqueParchment else Color(0xFF94A3B8),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
                             )
+                        }
+
+                        // Rarity / Evolution gold stars row directly under title banner
+                        val starsToShow = if (evolution > 0) evolution.coerceAtMost(5) else if (showAbilityStrip) card.rarity.tier.coerceAtMost(5) else 0
+                        if (starsToShow > 0) {
+                            Row(
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.Black.copy(alpha = 0.6f))
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                                horizontalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
+                                repeat(starsToShow) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Star,
+                                        contentDescription = null,
+                                        tint = if (evolution > 0) RelicGoldBright else card.rarity.color,
+                                        modifier = Modifier.size(if (showAbilityStrip) 11.dp else 8.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-                // Level tag
-                if (owned && !compact) {
-                    Text(
-                        text = "م.$level",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AntiqueParchment,
+
+                // Layer 3: Bottom Plate (Name for compact, or Ability Card Box for detail/enlarged)
+                if (showAbilityStrip) {
+                    Column(
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(3.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Color.Black.copy(alpha = 0.65f))
-                            .padding(horizontal = 4.dp, vertical = 1.dp),
-                    )
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Transparent,
+                                        Color(0xEE0B1020),
+                                        Color(0xFF0A0E1C),
+                                    ),
+                                ),
+                            )
+                            .padding(start = 10.dp, end = 10.dp, top = 16.dp, bottom = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        // Category & Rarity micro pill
+                        Text(
+                            text = "${card.rarity.displayName} · ${card.category.shortCode} · م.$level",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontSize = 9.sp,
+                            color = card.rarity.color,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                        // Recessed Ability Box with icon + short description
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xE0141C32))
+                                .border(1.dp, card.element.color.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 7.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .background(card.element.color.copy(alpha = 0.25f))
+                                    .border(1.dp, card.element.accent, CircleShape),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = abilityIconFor(card.ability),
+                                    contentDescription = card.ability.title,
+                                    tint = card.element.accent,
+                                    modifier = Modifier.size(15.dp),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = card.ability.title,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 10.sp,
+                                    color = RelicGoldBright,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = card.abilitySummary(level, evolution),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 8.5.sp,
+                                    color = AntiqueParchment,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    lineHeight = 11.sp,
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    // Sleek semi-transparent bottom strip so full-bleed art shines through!
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, Color(0xCC090D1A), Color(0xF2080B16)),
+                                ),
+                            )
+                            .padding(
+                                start = if (compact) 12.dp else 18.dp,
+                                end = if (compact) 12.dp else 18.dp,
+                                top = 12.dp,
+                                bottom = if (compact) 3.dp else 4.dp,
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (compact) {
+                            Text(
+                                text = card.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (owned) AntiqueParchment else Color(0xFF94A3B8),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Icon(
+                                    imageVector = abilityIconFor(card.ability),
+                                    contentDescription = null,
+                                    tint = card.element.accent,
+                                    modifier = Modifier.size(10.dp),
+                                )
+                                Text(
+                                    text = "${card.rarity.displayName} · م.$level",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 8.sp,
+                                    color = card.rarity.color,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
                 }
             }
-            // Nameplate + Stats footer
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF0E1322))
-                    .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = if (compact) 3.dp else 5.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+        }
+
+        // === FRAME-BREAKING CORNER MEDALLIONS ===
+        val costSize = if (compact) 21.dp else if (showAbilityStrip) 38.dp else 26.dp
+        val statSize = if (compact) 22.dp else if (showAbilityStrip) 40.dp else 28.dp
+        val elemSize = if (compact) 16.dp else if (showAbilityStrip) 30.dp else 21.dp
+
+        // Top-Start: Glowing Energy Cost Gem (Cyan)
+        CornerMedallion(
+            value = card.cost.toString(),
+            outerColor = CelestialCyan,
+            innerStart = Color(0xFF0284C7),
+            innerEnd = Color(0xFF061B33),
+            textColor = Color.White,
+            size = costSize,
+            fontSizeSp = if (compact) 10f else if (showAbilityStrip) 18f else 12f,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
+
+        // Top-End: Element Jewel Emblem
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(elemSize)
+                .shadow(4.dp, CircleShape)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color.White.copy(alpha = 0.85f), card.element.accent, card.element.color),
+                    ),
+                )
+                .border(1.8.dp, Color(0xFF090D18), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!compact) {
+                Icon(
+                    imageVector = abilityIconFor(card.ability),
+                    contentDescription = card.element.displayName,
+                    tint = Color(0xFF0B0F1C),
+                    modifier = Modifier.size(if (showAbilityStrip) 16.dp else 11.dp),
+                )
+            }
+        }
+
+        // Bottom-Start: Bold Attack Medallion (Crimson / Orange)
+        CornerMedallion(
+            value = attack.toString(),
+            outerColor = Color(0xFFFFB74D),
+            innerStart = Color(0xFFEA580C),
+            innerEnd = Color(0xFF7C1D1D),
+            textColor = Color.White,
+            size = statSize,
+            fontSizeSp = if (compact) 9.5f else if (showAbilityStrip) 16f else 11.5f,
+            icon = if (showAbilityStrip) Icons.Filled.FlashOn else null,
+            modifier = Modifier.align(Alignment.BottomStart),
+        )
+
+        // Bottom-End: Bold Health Medallion (Emerald Green)
+        CornerMedallion(
+            value = health.toString(),
+            outerColor = Color(0xFF86EFAC),
+            innerStart = Color(0xFF16A34A),
+            innerEnd = Color(0xFF064E3B),
+            textColor = Color.White,
+            size = statSize,
+            fontSizeSp = if (compact) 9.5f else if (showAbilityStrip) 16f else 11.5f,
+            icon = if (showAbilityStrip) Icons.Filled.Favorite else null,
+            modifier = Modifier.align(Alignment.BottomEnd),
+        )
+    }
+}
+
+@Composable
+private fun CornerMedallion(
+    value: String,
+    outerColor: Color,
+    innerStart: Color,
+    innerEnd: Color,
+    textColor: Color,
+    size: Dp,
+    fontSizeSp: Float,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .shadow(4.dp, CircleShape)
+            .clip(CircleShape)
+            .background(Brush.verticalGradient(listOf(innerStart, innerEnd)))
+            .border(1.8.dp, outerColor, CircleShape)
+            .border(0.9.dp, Color(0xAA0A0D18), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = outerColor.copy(alpha = 0.28f),
+                modifier = Modifier.size(size * 0.62f),
+            )
+        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            fontSize = fontSizeSp.sp,
+            color = textColor,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            softWrap = false,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * Numbered binder placeholder slot shown for undiscovered cards in the Collector Album,
+ * creating the satisfying numbered-slot progression loop.
+ */
+@Composable
+fun BinderEmptySlot(
+    slotNumber: Int,
+    cardName: String,
+    rarity: CardRarity,
+    elementColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF141C2E), Color(0xFF0B1120)),
+                ),
+            )
+            .border(1.2.dp, elementColor.copy(alpha = 0.35f), shape),
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+            drawRoundRect(
+                color = rarity.color.copy(alpha = 0.28f),
+                cornerRadius = CornerRadius(8.dp.toPx()),
+                style = Stroke(
+                    width = 1.2.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
+                ),
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(rarity.color.copy(alpha = 0.7f)),
+                )
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = "غير مكتشفة",
+                    tint = Color(0xFF64748B),
+                    modifier = Modifier.size(13.dp),
+                )
+            }
+
+            Text(
+                text = "$slotNumber",
+                style = MaterialTheme.typography.headlineMedium,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF475569),
+            )
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = card.name,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontSize = if (compact) 9.sp else 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (owned) AntiqueParchment else Color(0xFF94A3B8),
+                    text = cardName,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 8.sp,
+                    color = Color(0xFF64748B),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
                 )
-                if (!compact) {
-                    Text(
-                        text = "${card.rarity.displayName} · ${card.element.displayName}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontSize = 8.sp,
-                        color = card.rarity.color,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (compact) 14.dp else 18.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    StatMiniChip(value = attack.toString(), color = Color(0xFFFF7A59), isAttack = true, compact = compact)
-                    StatMiniChip(value = health.toString(), color = Color(0xFF4ADE80), isAttack = false, compact = compact)
-                }
+                Text(
+                    text = rarity.displayName,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontSize = 7.5.sp,
+                    color = rarity.color.copy(alpha = 0.75f),
+                    maxLines = 1,
+                )
             }
         }
     }
 }
 
+/**
+ * Ornate gilded card back shown before 3D card-flip reveals in Treasure Chests.
+ */
 @Composable
-private fun StatMiniChip(value: String, color: Color, isAttack: Boolean, compact: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+fun CardBackTile(
+    accentColor: Color = RelicGold,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.radialGradient(listOf(Color(0xFF281D45), Color(0xFF0E1325), Color(0xFF070A14))),
+            )
+            .border(2.dp, accentColor, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+            drawRoundRect(
+                color = accentColor.copy(alpha = 0.45f),
+                style = Stroke(width = 1.4.dp.toPx()),
+                cornerRadius = CornerRadius(8.dp.toPx()),
+            )
+            drawCircle(
+                color = accentColor.copy(alpha = 0.25f),
+                radius = minOf(size.width, size.height) * 0.36f,
+                style = Stroke(width = 1.8.dp.toPx()),
+            )
+        }
         Icon(
-            imageVector = if (isAttack) Icons.Filled.Shield else Icons.Filled.Favorite,
-            contentDescription = if (isAttack) "هجوم" else "صحة",
-            tint = color,
-            modifier = Modifier.size(if (compact) 9.dp else 11.dp),
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelMedium,
-            fontSize = if (compact) 9.sp else 11.sp,
-            color = color,
+            imageVector = Icons.Filled.AutoAwesome,
+            contentDescription = "ظهر البطاقة",
+            tint = accentColor,
+            modifier = Modifier.size(30.dp),
         )
     }
 }
@@ -557,8 +875,8 @@ fun CardRarityPill(rarity: CardRarity, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(rarity.color.copy(alpha = 0.18f))
-            .border(1.dp, rarity.color.copy(alpha = 0.8f), RoundedCornerShape(50))
+            .background(rarity.color.copy(alpha = 0.22f))
+            .border(1.dp, rarity.color.copy(alpha = 0.9f), RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
         Text(
@@ -566,6 +884,38 @@ fun CardRarityPill(rarity: CardRarity, modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelSmall,
             color = rarity.color,
             fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/**
+ * Bold slanted comic starburst ribbon stamped on newly discovered cards.
+ */
+@Composable
+fun NewCardRibbonBadge(
+    text: String = "جديدة!",
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .graphicsLayer { rotationZ = -10f }
+            .shadow(6.dp, RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(6.dp))
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color(0xFF10B981), Color(0xFFFDE047)),
+                ),
+            )
+            .border(1.5.dp, Color.White, RoundedCornerShape(6.dp))
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color(0xFF0A0F1C),
         )
     }
 }

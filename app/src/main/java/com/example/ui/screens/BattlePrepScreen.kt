@@ -20,13 +20,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +49,7 @@ import com.example.ui.components.FantasyCardTile
 import com.example.ui.components.FantasyPanelCard
 import com.example.ui.components.GildedActionButton
 import com.example.ui.components.OrnateHeaderBar
+import com.example.ui.components.RulesGuideDialog
 import com.example.ui.theme.AntiqueParchment
 import com.example.ui.theme.CelestialCyan
 import com.example.ui.theme.CrimsonBlood
@@ -60,11 +67,17 @@ fun BattlePrepScreen(
     onEditDeck: () -> Unit,
     onEnterBattle: () -> Unit,
 ) {
+    var showRules by remember { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxSize().background(ObsidianVoid)) {
         OrnateHeaderBar(
             title = "الاستعداد للمعركة",
             subtitle = config.subtitle,
             onBack = onBack,
+            trailing = {
+                IconButton(onClick = { showRules = true }) {
+                    Icon(Icons.Filled.HelpOutline, contentDescription = "القوانين", tint = CelestialCyan)
+                }
+            },
         )
 
         Column(
@@ -202,6 +215,10 @@ fun BattlePrepScreen(
                 testTag = "prep_enter_battle_button",
             )
         }
+    }
+
+    if (showRules) {
+        RulesGuideDialog(onDismiss = { showRules = false })
     }
 }
 

@@ -128,6 +128,7 @@ fun LegendsApp(vm: GameViewModel = viewModel()) {
     val survivalStreak by vm.survivalStreak.collectAsStateWithLifecycle()
 
     val showChrome = currentRoute in setOf(Routes.MENU, Routes.WORLD, Routes.MODES, Routes.COLLECTION, Routes.VAULT)
+    val showTopHud = currentRoute in setOf(Routes.WORLD, Routes.MODES, Routes.COLLECTION, Routes.VAULT)
 
     DisposableEffect(Unit) {
         vm.audio.startMusic(battleMode = false)
@@ -155,7 +156,7 @@ fun LegendsApp(vm: GameViewModel = viewModel()) {
         containerColor = ObsidianVoid,
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            if (showChrome) {
+            if (showTopHud) {
                 ResourceHudBar(
                     profile = profile,
                     onProfileClick = { navController.navigate(Routes.PROFILE) },

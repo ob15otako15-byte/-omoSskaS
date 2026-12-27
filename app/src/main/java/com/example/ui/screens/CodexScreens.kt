@@ -38,10 +38,13 @@ import com.example.data.model.CardRarity
 import com.example.data.model.Element
 import com.example.data.model.StatusEffectType
 import com.example.data.repository.GameRepository
+import com.example.ui.components.BattleLanesDiagram
 import com.example.ui.components.ElementBadge
+import com.example.ui.components.ElementalTriangleDiagram
 import com.example.ui.components.FantasyPanelCard
 import com.example.ui.components.GildedActionButton
 import com.example.ui.components.OrnateHeaderBar
+import com.example.ui.components.RarityTiersShowcase
 import com.example.ui.theme.AntiqueParchment
 import com.example.ui.theme.ArcaneAmethyst
 import com.example.ui.theme.CelestialCyan
@@ -90,10 +93,13 @@ fun EncyclopediaScreen(onBack: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize().background(ObsidianVoid)) {
         OrnateHeaderBar("الموسوعة", "العناصر والقدرات والحالات والندرات", onBack = onBack)
         LazyColumn(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { BattleLanesDiagram() }
+            item { ElementalTriangleDiagram() }
+            item { RarityTiersShowcase() }
             item {
                 FantasyPanelCard(borderColor = RelicGold.copy(alpha = 0.6f), modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("الأفضلية العنصرية (+25% / -15%)", style = MaterialTheme.typography.titleMedium, color = RelicGoldBright)
+                        Text("جدول المواجهات الكامل (+25% / -15%)", style = MaterialTheme.typography.titleMedium, color = RelicGoldBright)
                         Element.entries.forEach { elem ->
                             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                                 ElementBadge(elem)

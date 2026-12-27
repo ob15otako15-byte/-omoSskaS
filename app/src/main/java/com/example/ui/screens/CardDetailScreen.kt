@@ -1,7 +1,19 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -19,14 +32,26 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.data.local.PlayerProfileEntity
 import com.example.data.model.OwnedCardUi
+import com.example.ui.components.CardBackTile
 import com.example.ui.components.CardRarityPill
 import com.example.ui.components.ElementBadge
 import com.example.ui.components.FantasyCardTile
@@ -41,6 +66,7 @@ import com.example.ui.theme.MutedMist
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.RelicGold
 import com.example.ui.theme.RelicGoldBright
+import kotlin.math.sin
 
 @Composable
 fun CardDetailScreen(
@@ -59,6 +85,26 @@ fun CardDetailScreen(
     val evoCoins = def.evolveCoinCost(card.evolution)
     val evoLvlReq = def.evolveLevelReq(card.evolution)
 
+    // 3D entrance flip + interactive drag tilt
+    val entranceFlip = remember(def.id) { Animatable(180f) }
+    LaunchedEffect(def.id) {
+        entranceFlip.animateTo(
+            targetValue = 0f,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
+        )
+    }
+    var dragTiltX by remember { mutableFloatStateOf(0f) }
+    var dragTiltY by remember { mutableFloatStateOf(0f) }
+    val density = LocalDensity.current.density
+
+    val idleTransition = rememberInfiniteTransition(label = "detail_idle")
+    val idlePhase by idleTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = (Math.PI * 2).toFloat(),
+        animationSpec = infiniteRepeatable(tween(4200, easing = FastOutSlowInEasing), RepeatMode.Restart),
+        label = "idle_phase",
+    )
+
     Column(modifier = Modifier.fillMaxSize().background(ObsidianVoid)) {
         OrnateHeaderBar(
             title = def.name,
@@ -74,14 +120,76 @@ fun CardDetailScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            FantasyCardTile(
-                card = def,
-                attack = card.attack,
-                health = card.health,
-                level = card.level,
-                evolution = card.evolution,
-                owned = card.owned,
-                modifier = Modifier.width(198.dp).height(276.dp),
+            val totalRotY = entranceFlip.value + dragTiltY + sin(idlePhase) * 3.5f
+            val totalRotX = dragTiltX + sin(idlePhase * 0.7f) * 2.5f
+            val normalizedRotY = ((totalRotY % 360f) + 360f) % 360f
+            val showBack = normalizedRotY in 90f..270f
+
+            Box(
+                modifier = Modifier
+                    .width(228.dp)
+                    .height(332.dp)
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragEnd = { dragTiltX = 0f; dragTiltY = 0f },
+                            onDragCancel = { dragTiltX = 0f; dragTiltY = 0f },
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                dragTiltY = (dragTiltY + dragAmount.x * 0.25f).coerceIn(-22f, 22f)
+                                dragTiltX = (dragTiltX - dragAmount.y * 0.25f).coerceIn(-18f, 18f)
+                            },
+                        )
+                    }
+                    .graphicsLayer {
+                        rotationY = totalRotY
+                        rotationX = totalRotX
+                        translationY = sin(idlePhase) * 5f
+                        cameraDistance = 14f * density
+                    },
+            ) {
+                if (showBack) {
+                    CardBackTile(
+                        accentColor = def.rarity.color,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { rotationY = 180f },
+                    )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        FantasyCardTile(
+                            card = def,
+                            attack = card.attack,
+                            health = card.health,
+                            level = card.level,
+                            evolution = card.evolution,
+                            owned = card.owned,
+                            showAbilityStrip = true,
+                            animateShimmer = true,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        // Interactive specular glare following 3D tilt angle
+                        Canvas(modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))) {
+                            val cx = size.width * (0.5f + (dragTiltY / 44f))
+                            val cy = size.height * (0.4f - (dragTiltX / 44f))
+                            drawRect(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = if (dragTiltX != 0f || dragTiltY != 0f) 0.28f else 0.10f),
+                                        Color.Transparent,
+                                    ),
+                                    center = Offset(cx, cy),
+                                    radius = size.width * 0.85f,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = "اسحب البطاقة لتدويرها ثلاثي الأبعاد",
+                style = MaterialTheme.typography.labelSmall,
+                color = MutedMist,
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

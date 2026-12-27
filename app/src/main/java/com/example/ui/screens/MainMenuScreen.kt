@@ -1,11 +1,17 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,35 +24,50 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.CardGiftcard
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -58,11 +79,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.R
-import com.example.data.catalog.CardCatalog
 import com.example.data.local.PlayerProfileEntity
-import com.example.data.repository.GameRepository
-import com.example.ui.components.FantasyPanelCard
-import com.example.ui.components.GildedActionButton
+import com.example.ui.components.RulesGuideDialog
+import com.example.ui.components.formatCompact
 import com.example.ui.theme.AntiqueParchment
 import com.example.ui.theme.ArcaneAmethyst
 import com.example.ui.theme.CelestialCyan
@@ -72,8 +91,14 @@ import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.RelicGold
 import com.example.ui.theme.RelicGoldBright
 import com.example.ui.theme.RelicGoldDeep
-import com.example.ui.theme.SlateBorder
+import kotlin.math.PI
+import kotlin.math.sin
 
+/**
+ * Handcrafted full-bleed cinematic Start Screen inspired by AAA mobile fantasy RPGs.
+ * Leaves the illustrated knight, blazing sword, floating citadel, and dragon unobstructed,
+ * with a clean whisper-thin top crest bar, sculpted golden PLAY button, and compact shortcuts.
+ */
 @Composable
 fun MainMenuScreen(
     profile: PlayerProfileEntity,
@@ -92,213 +117,472 @@ fun MainMenuScreen(
     onOpenSettings: () -> Unit,
     onOpenVault: () -> Unit,
 ) {
-    val bossesSlain = GameRepository.csvToSet(profile.bossesDefeatedCsv).size
-    val transition = rememberInfiniteTransition(label = "embers")
+    var showRules by remember { mutableStateOf(false) }
+    var showSanctumDrawer by remember { mutableStateOf(false) }
+
+    val transition = rememberInfiniteTransition(label = "title_atmosphere")
     val emberPhase by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(11000, easing = LinearEasing), RepeatMode.Restart),
         label = "ember_phase",
     )
-    val previewHero = if (LocalInspectionMode.current) painterResource(R.drawable.img_hero_keyart) else null
-    val previewEmblem = if (LocalInspectionMode.current) painterResource(R.drawable.ic_legends_emblem) else null
+    val kenBurns by transition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.07f,
+        animationSpec = infiniteRepeatable(tween(16000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "ken_burns",
+    )
+    val playPulse by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "play_pulse",
+    )
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Full-bleed atmospheric fantasy key art
+    val previewTitleBg = if (LocalInspectionMode.current) painterResource(R.drawable.img_title_citadel) else null
+
+    Box(modifier = Modifier.fillMaxSize().background(ObsidianVoid)) {
+        // Layer 1: Full-bleed painterly key art with slow cinematic breathing zoom
         AsyncImage(
-            model = R.drawable.img_hero_keyart,
+            model = R.drawable.img_title_citadel,
             contentDescription = "خلفية قلعة أساطير مطلقة",
-            placeholder = previewHero,
-            error = previewHero,
+            placeholder = previewTitleBg,
+            error = previewTitleBg,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = kenBurns
+                    scaleY = kenBurns
+                    translationY = -sin(emberPhase * 2 * PI).toFloat() * 8f
+                },
         )
-        // Rich dark gradient scrim for crisp UI legibility
+
+        // Layer 2: Soft atmospheric twilight scrim (preserves the bright citadel & knight!)
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            ObsidianVoid.copy(alpha = 0.55f),
-                            ObsidianVoid.copy(alpha = 0.35f),
-                            ObsidianVoid.copy(alpha = 0.88f),
-                            ObsidianVoid.copy(alpha = 0.98f),
-                        ),
+                        0.0f to ObsidianVoid.copy(alpha = 0.56f),
+                        0.28f to Color.Transparent,
+                        0.58f to Color.Transparent,
+                        0.78f to ObsidianVoid.copy(alpha = 0.62f),
+                        1.0f to ObsidianVoid.copy(alpha = 0.94f),
                     ),
                 ),
         )
-        // Floating golden embers overlay
+
+        // Layer 3: Drifting warm amber embers rising through the sunbeams
         Canvas(modifier = Modifier.fillMaxSize()) {
-            for (i in 0..22) {
-                val x = ((i * 73 + 19) % 100) / 100f * size.width
-                val base = ((i * 41) % 100) / 100f
-                val y = ((base - emberPhase * (0.6f + (i % 3) * 0.2f) + 2f) % 1f) * size.height
+            for (i in 0..26) {
+                val xSeed = ((i * 71 + 13) % 97) / 97f
+                val sway = sin((emberPhase * 2 * PI) + i * 0.9).toFloat() * 14f
+                val x = (xSeed * size.width) + sway
+                val base = ((i * 37 + 7) % 100) / 100f
+                val speed = 0.45f + (i % 4) * 0.18f
+                val y = ((base - emberPhase * speed + 3f) % 1f) * size.height
+                val alpha = 0.25f + 0.5f * sin(y / size.height * PI).toFloat().coerceAtLeast(0f)
                 drawCircle(
-                    color = if (i % 3 == 0) CelestialCyan.copy(alpha = 0.45f) else RelicGold.copy(alpha = 0.5f),
-                    radius = (1.5f + (i % 3)).dp.toPx(),
+                    color = if (i % 4 == 0) Color(0xFFFFF3C4).copy(alpha = alpha) else RelicGoldBright.copy(alpha = alpha * 0.85f),
+                    radius = (1.3f + (i % 3) * 0.85f).dp.toPx(),
                     center = Offset(x, y),
                 )
             }
         }
 
-        Column(
+        // Layer 4: Minimal floating top bar (Profile crest + Currencies + Settings/? icons)
+        Row(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Spacer(Modifier.height(10.dp))
-
-            // Hero Emblem Crest
-            Box(
+            // Sleek Player Crest Chip
+            Row(
                 modifier = Modifier
-                    .size(92.dp)
-                    .clip(CircleShape)
-                    .border(2.dp, RelicGold.copy(alpha = 0.85f), CircleShape)
-                    .background(ObsidianVoid.copy(alpha = 0.65f)),
-                contentAlignment = Alignment.Center,
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xA60B1020))
+                    .border(1.dp, RelicGold.copy(alpha = 0.65f), RoundedCornerShape(50))
+                    .clickable(onClick = onOpenProfile)
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                    .testTag("hud_profile_chip"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                AsyncImage(
-                    model = R.drawable.ic_legends_emblem,
-                    contentDescription = "شعار أساطير مطلقة",
-                    placeholder = previewEmblem,
-                    error = previewEmblem,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(RelicGoldBright, RelicGoldDeep)))
+                        .border(1.dp, Color.White.copy(alpha = 0.7f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = profile.level.toString(),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ObsidianVoid,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+                Column {
+                    Text(
+                        text = profile.playerName,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontSize = 11.sp,
+                        color = AntiqueParchment,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "قوة $deckPower",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 8.5.sp,
+                        color = CelestialCyan,
+                        maxLines = 1,
+                    )
+                }
             }
 
-            Spacer(Modifier.height(10.dp))
+            // Whisper-clean currencies + icons
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FloatingCoinChip(Icons.Filled.MonetizationOn, formatCompact(profile.coins), RelicGoldBright)
+                FloatingCoinChip(Icons.Filled.Diamond, formatCompact(profile.gems), CelestialCyan)
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xA60B1020))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                        .clickable { showRules = true }
+                        .testTag("menu_rules_button"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.HelpOutline, contentDescription = "القوانين", tint = CelestialCyan, modifier = Modifier.size(18.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xA60B1020))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                        .clickable(onClick = onOpenSettings),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Filled.Settings, contentDescription = "الإعدادات", tint = AntiqueParchment, modifier = Modifier.size(18.dp))
+                }
+            }
+        }
+
+        // Layer 5: Sculpted Cinematic Title Emblem floating gracefully in lower-center sky
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomCenter)
+                .padding(horizontal = 24.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            // Ornamental Diamond Crest Line
+            Canvas(modifier = Modifier.width(140.dp).height(18.dp)) {
+                val cy = size.height / 2f
+                val cx = size.width / 2f
+                drawLine(
+                    brush = Brush.horizontalGradient(listOf(Color.Transparent, RelicGoldBright)),
+                    start = Offset(0f, cy),
+                    end = Offset(cx - 12.dp.toPx(), cy),
+                    strokeWidth = 1.5.dp.toPx(),
+                )
+                drawLine(
+                    brush = Brush.horizontalGradient(listOf(RelicGoldBright, Color.Transparent)),
+                    start = Offset(cx + 12.dp.toPx(), cy),
+                    end = Offset(size.width, cy),
+                    strokeWidth = 1.5.dp.toPx(),
+                )
+                val diamond = Path().apply {
+                    moveTo(cx, cy - 6.dp.toPx())
+                    lineTo(cx + 6.dp.toPx(), cy)
+                    lineTo(cx, cy + 6.dp.toPx())
+                    lineTo(cx - 6.dp.toPx(), cy)
+                    close()
+                }
+                drawPath(diamond, RelicGoldBright)
+                drawPath(diamond, Color.White.copy(alpha = 0.7f), style = Stroke(1.dp.toPx()))
+            }
 
             Text(
                 text = "أساطير مطلقة",
-                style = MaterialTheme.typography.displayMedium,
-                color = RelicGoldBright,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = 40.sp,
+                    shadow = Shadow(
+                        color = Color(0xE60A0D18),
+                        offset = Offset(0f, 5f),
+                        blurRadius = 18f,
+                    ),
+                ),
+                color = Color(0xFFFFE599),
+                fontWeight = FontWeight.ExtraBold,
                 textAlign = TextAlign.Center,
             )
+
             Text(
-                text = "الأختام السبعة · ${profile.selectedTitle}",
-                style = MaterialTheme.typography.labelMedium,
-                color = CelestialCyan,
+                text = "الأختام السبعة · $ownedCount بطاقة مكتشفة",
+                style = MaterialTheme.typography.labelLarge.copy(
+                    shadow = Shadow(color = Color.Black, offset = Offset(0f, 2f), blurRadius = 8f),
+                ),
+                color = AntiqueParchment.copy(alpha = 0.9f),
+                textAlign = TextAlign.Center,
             )
+
+            Spacer(Modifier.height(22.dp))
+
+            // Commanding Tactile Hammered-Gold PLAY Button
+            val playShape = RoundedCornerShape(18.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.84f)
+                    .height(60.dp)
+                    .graphicsLayer {
+                        val s = 1f + playPulse * 0.022f
+                        scaleX = s
+                        scaleY = s
+                    }
+                    .shadow(elevation = (10 + playPulse * 8).dp, shape = playShape, ambientColor = RelicGoldBright, spotColor = RelicGoldBright)
+                    .clip(playShape)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color(0xFFFFF0A5),
+                                Color(0xFFF5B727),
+                                Color(0xFFC26D0E),
+                            ),
+                        ),
+                    )
+                    .border(2.dp, Color(0xFFFFF8DC).copy(alpha = 0.9f), playShape)
+                    .clickable(onClick = onPlayCampaign)
+                    .testTag("menu_play_campaign_button"),
+                contentAlignment = Alignment.Center,
+            ) {
+                // Gloss top bevel highlight
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(24.dp)
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.White.copy(alpha = 0.42f), Color.Transparent),
+                            ),
+                        ),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = Color(0xFF1A0F03),
+                        modifier = Modifier.size(30.dp),
+                    )
+                    Text(
+                        text = "العب الآن",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = Color(0xFF1A0F03),
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
 
             Spacer(Modifier.height(16.dp))
 
-            // Live Account Progress Summary Strip
+            // 4 Minimal Iconic Glass Medallion Shortcuts (clean, airy, zero clutter!)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                MiniMetricCard("البطاقات", "$ownedCount/${CardCatalog.allCards.size}", RelicGold, Modifier.weight(1f))
-                MiniMetricCard("قوة المجموعة", deckPower.toString(), CelestialCyan, Modifier.weight(1f))
-                MiniMetricCard("الزعماء", "$bossesSlain/10", EmeraldVital, Modifier.weight(1f))
-                MiniMetricCard("الصناديق", chestCount.toString(), ArcaneAmethyst, Modifier.weight(1f), onClick = onOpenVault)
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            // Primary Campaign CTA
-            GildedActionButton(
-                text = "ابدأ الحملة",
-                icon = Icons.Filled.PlayArrow,
-                onClick = onPlayCampaign,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                testTag = "menu_play_campaign_button",
-            )
-
-            Spacer(Modifier.height(10.dp))
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                GildedActionButton(
-                    text = "أوضاع اللعب",
+                StartIconPill(
+                    label = "المجموعة",
+                    icon = Icons.Filled.Style,
+                    tint = RelicGoldBright,
+                    onClick = onOpenDeckBuilder,
+                )
+                StartIconPill(
+                    label = "الأوضاع",
                     icon = Icons.Filled.Explore,
+                    tint = ArcaneAmethyst,
                     onClick = onOpenModes,
-                    accentStart = ArcaneAmethyst,
-                    accentEnd = Color(0xFF5B21B6),
-                    textColor = AntiqueParchment,
-                    modifier = Modifier.weight(1f),
                     testTag = "menu_modes_button",
                 )
-                GildedActionButton(
-                    text = if (chestCount > 0) "الخزنة ($chestCount)" else "الخزنة",
-                    icon = Icons.Filled.Shield,
+                StartIconPill(
+                    label = "الخزنة",
+                    icon = Icons.Filled.CardGiftcard,
+                    tint = CelestialCyan,
+                    badgeCount = chestCount,
                     onClick = onOpenVault,
-                    accentStart = CelestialCyan,
-                    accentEnd = Color(0xFF0369A1),
-                    textColor = ObsidianVoid,
-                    modifier = Modifier.weight(1f),
                     testTag = "menu_vault_button",
                 )
+                StartIconPill(
+                    label = "المزيد",
+                    icon = Icons.Filled.MoreHoriz,
+                    tint = AntiqueParchment,
+                    onClick = { showSanctumDrawer = true },
+                )
             }
-
-            Spacer(Modifier.height(18.dp))
-
-            // Secondary Sanctum Hub Grid (2 rows x 4 tiles)
-            Text(
-                text = "قاعة الحرم",
-                style = MaterialTheme.typography.titleLarge,
-                color = RelicGold,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MenuQuickTile("المجموعات", Icons.Filled.Style, RelicGold, onOpenDeckBuilder, Modifier.weight(1f))
-                    MenuQuickTile("الورشة", Icons.Filled.Build, Color(0xFFFF7A59), onOpenWorkshops, Modifier.weight(1f))
-                    MenuQuickTile("المهام", Icons.Filled.TaskAlt, EmeraldVital, onOpenMissions, Modifier.weight(1f))
-                    MenuQuickTile("الإنجازات", Icons.Filled.EmojiEvents, Color(0xFFFBBF24), onOpenAchievements, Modifier.weight(1f))
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MenuQuickTile("الملف", Icons.Filled.Person, CelestialCyan, onOpenProfile, Modifier.weight(1f))
-                    MenuQuickTile("القصة", Icons.Filled.AutoStories, ArcaneAmethyst, onOpenLore, Modifier.weight(1f))
-                    MenuQuickTile("الموسوعة", Icons.Filled.MenuBook, Color(0xFF93C5FD), onOpenEncyclopedia, Modifier.weight(1f))
-                    MenuQuickTile("الإعدادات", Icons.Filled.Settings, MutedMist, onOpenSettings, Modifier.weight(1f))
-                }
-            }
-
-            Spacer(Modifier.height(14.dp))
-
-            // Offline badge
-            FantasyPanelCard(borderColor = EmeraldVital.copy(alpha = 0.45f), modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("لعبة خيالية بدون إنترنت 100%", style = MaterialTheme.typography.labelLarge, color = EmeraldVital, fontSize = 11.sp)
-                        Text("مفتوح ${profile.highestRegionUnlocked}/10 أقاليم · حفظ تلقائي على جهازك.", style = MaterialTheme.typography.bodySmall, color = MutedMist)
-                    }
-                    Text("م ${profile.level}", style = MaterialTheme.typography.titleLarge, color = RelicGoldBright)
-                }
-            }
-            Spacer(Modifier.height(12.dp))
         }
-    }
-}
 
-@Composable
-private fun MiniMetricCard(
-    label: String,
-    value: String,
-    color: Color,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-) {
-    FantasyPanelCard(borderColor = color.copy(alpha = 0.45f), onClick = onClick, modifier = modifier) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+        // Slide-up Sanctum Drawer for secondary modes (Workshop, Missions, Achievements, Lore, Codex, Profile)
+        AnimatedVisibility(
+            visible = showSanctumDrawer,
+            enter = fadeIn(),
+            exit = fadeOut(),
         ) {
-            Text(value, style = MaterialTheme.typography.labelLarge, color = color, fontWeight = FontWeight.Bold, maxLines = 1)
-            Text(label, style = MaterialTheme.typography.labelSmall, fontSize = 8.sp, color = MutedMist, maxLines = 1)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .clickable { showSanctumDrawer = false },
+            )
         }
+        AnimatedVisibility(
+            visible = showSanctumDrawer,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                    .background(
+                        Brush.verticalGradient(listOf(Color(0xF818223C), Color(0xFC0B1020))),
+                    )
+                    .border(1.5.dp, RelicGold.copy(alpha = 0.55f), RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "قاعة الأساطير",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = RelicGoldBright,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    IconButton(onClick = { showSanctumDrawer = false }) {
+                        Icon(Icons.Filled.Close, contentDescription = "إغلاق", tint = MutedMist)
+                    }
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DrawerActionTile("الورشة", Icons.Filled.Build, Color(0xFFFF8A65), { showSanctumDrawer = false; onOpenWorkshops() }, Modifier.weight(1f))
+                    DrawerActionTile("المهام", Icons.Filled.TaskAlt, EmeraldVital, { showSanctumDrawer = false; onOpenMissions() }, Modifier.weight(1f))
+                    DrawerActionTile("الإنجازات", Icons.Filled.EmojiEvents, RelicGoldBright, { showSanctumDrawer = false; onOpenAchievements() }, Modifier.weight(1f))
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DrawerActionTile("القصة", Icons.Filled.AutoStories, ArcaneAmethyst, { showSanctumDrawer = false; onOpenLore() }, Modifier.weight(1f))
+                    DrawerActionTile("الموسوعة", Icons.Filled.MenuBook, CelestialCyan, { showSanctumDrawer = false; onOpenEncyclopedia() }, Modifier.weight(1f))
+                    DrawerActionTile("الملف", Icons.Filled.Person, AntiqueParchment, { showSanctumDrawer = false; onOpenProfile() }, Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+        }
+    }
+
+    if (showRules) {
+        RulesGuideDialog(onDismiss = { showRules = false })
     }
 }
 
 @Composable
-private fun MenuQuickTile(
+private fun FloatingCoinChip(icon: ImageVector, text: String, tint: Color) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Color(0xA60B1020))
+            .border(0.9.dp, tint.copy(alpha = 0.5f), RoundedCornerShape(50))
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            fontSize = 10.sp,
+            color = AntiqueParchment,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun StartIconPill(
+    label: String,
+    icon: ImageVector,
+    tint: Color,
+    badgeCount: Int = 0,
+    testTag: String? = null,
+    onClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+    ) {
+        Box {
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xBF0F172A))
+                    .border(1.4.dp, tint.copy(alpha = 0.72f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(23.dp))
+            }
+            if (badgeCount > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 2.dp, y = (-2).dp)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFEF4444))
+                        .border(1.5.dp, Color.White, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = badgeCount.coerceAtMost(99).toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 9.sp,
+                        color = Color.White,
+                        fontWeight = FontWeight.ExtraBold,
+                    )
+                }
+            }
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontSize = 10.sp,
+            color = AntiqueParchment,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun DrawerActionTile(
     label: String,
     icon: ImageVector,
     tint: Color,
@@ -307,15 +591,21 @@ private fun MenuQuickTile(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF141B2E).copy(alpha = 0.92f))
-            .border(1.dp, SlateBorder, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF121A30))
+            .border(1.dp, tint.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 4.dp),
+            .padding(vertical = 14.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = AntiqueParchment, maxLines = 1)
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = AntiqueParchment,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+        )
     }
 }
